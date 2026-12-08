@@ -115,6 +115,33 @@ assumptions; `COUNT_ONLY` (simulation) counts failures in `n_err_m`/`n_err_s`.
 At most MAX_OUT write, read and early write-data bursts are tracked; going
 past that is a capacity failure, charged to the manager.
 
+`axi4l_checker` and `axi4s_checker` do the same for AXI4-Lite and AXI4-Stream,
+on their own defs and core packages (`src/core/fw_proto_axi4{l,s}_*_pkg.sv`).
+
+## Kit descriptor
+
+A kit descriptor (`<p>.kit.json`) tells fw-hdl-analysis what this package knows
+about the protocol: the bus's channels and their direction, the pin-name
+templates, the payload fields, and facts with their spec reference. The analysis
+uses it to read `<p>_aw*` ports as typed channels instead of loose pins, and
+puts the facts into contracts as `by: protocol:<p>`.
+
+The descriptor is generated, not written. `fw_proto_kit` (`fw_proto/python`)
+reads the core and checker sources with pyslang and collects attributes:
+
+| Attribute | On | Gives |
+|---|---|---|
+| `fw_proto_bundle`, `fw_roles`, `fw_pin_fmt` | the bundle class | the kit name, roles, pin names |
+| `fw_fwd` / `fw_rev` | a channel member | a channel and its direction |
+| `fw_opt` | a payload struct member | an optional pin |
+| `fw_fact`, `fw_channels`, `fw_spec` | a checker assertion | a fact; its text is the first sentence of the comment above |
+| `fw_facts` | a rule class | the facts the rule also checks |
+
+The `kit` task in `src/flow.yaml` writes `axi4`, `axi4l` and `axi4s` kits
+(`dfm run -j 1 kit`); `fw_proto/python/tests/test_kit.py` compares them with
+goldens (`FW_PROTO_REGEN=1` refreshes them). fw-hdl ships copies in
+`analysis/src/fw/hdl/analysis/kits/`; copy them there when the core changes.
+
 ## RTL
 
 `axi4_slice #(W)` is a 2-entry skid buffer with full throughput, registered

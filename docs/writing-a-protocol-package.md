@@ -311,6 +311,39 @@ outside the bundle). An `<ip>_sys` (`fw_rtl_structural`) emitted as the netlist,
 Pick IPs that stress something: two naming styles and both reset polarities, a
 packed-vector port (slots), something that reorders responses.
 
+## 10. The kit descriptor
+
+So fw-hdl-analysis recognizes the protocol on any RTL, annotate the core and checker
+and generate a kit descriptor ([overview.md](overview.md#kit-descriptor) lists the
+attributes). AXI4-Lite (`src/core/axi4l_bundle.svh`, `src/checker/axi4l_checker.sv`)
+is the short example:
+
+```systemverilog
+(* fw_proto_bundle = "axi4l", fw_roles = "mgr,sub", fw_defs_pkg = "fw_proto_axi4l_defs_pkg" *)
+class axi4l_bundle ...
+    (* fw_fwd *) fw_rv_ch #(t::aw_t) aw;
+    (* fw_rev *) fw_rv_ch #(t::b_t)  b;
+
+// A3.3.1: B only for a write whose AW and W have both been accepted.
+(* fw_fact = "b_after_write", fw_channels = "aw,w,b", fw_spec = "A3.3.1" *)
+if (bvalid) `AXI4L_CHK_S(aw_n != '0 && w_n != '0)
+```
+
+1. Annotate the bundle, its channels and optional payload members; tag each checker
+   assertion that states a spec fact (repeat only `fw_fact = "<id>"` on further
+   carriers of the same fact), and list on each rule class the facts it checks.
+2. Add the kit to the `kit` task in `src/flow.yaml` and to `KITS` in
+   `fw_proto/python/tests/test_kit.py`; run `dfm run -j 1 kit`, then the test with
+   `FW_PROTO_REGEN=1` once to write the golden.
+3. Check it against fw-hdl's `kit` schema, copy it into fw-hdl's
+   `analysis/src/fw/hdl/analysis/kits/`, and survey a design that uses the protocol.
+4. Simulate and prove the checker against a reference IP of the protocol, with a
+   planted fault, before relying on its facts (`tests/ip/`, `tests/formal/fv_reg.sh`).
+
+By hand: `PYTHONPATH=fw_proto/python python -m fw_proto_kit --root . --package
+fw-proto-axi -I fw_proto/src -I src/core -I src/rules -o <p>.kit.json <defs_pkg>
+<core_pkg> <checker> [<rules_pkg>]`.
+
 ## Known limits
 
 Found while building AXI4 (plan §8). Each has a workaround in place.
