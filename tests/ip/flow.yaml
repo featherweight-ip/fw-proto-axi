@@ -398,6 +398,39 @@ fragment:
   - name: axi-register
     needs: [axi-register-run, axi-register-netlist, axi-register-synth]
 
+  # ---- axil_ram (AXI4-Lite): no Lite transactor or emitted top, so a plain
+  # SV bench with axi4l_checker on the pins (PIPELINE_OUTPUT 0 and 1).
+  - name: axil-ram-rtl
+    uses: std.FileSet
+    with:
+      type: verilogSource
+      base: ../../packages/verilog-axi/rtl
+      include: [axil_ram.v]
+
+  - name: axil-ram-tb
+    uses: std.FileSet
+    needs: [fw.proto.axi.axi4l-checker]
+    with:
+      type: systemVerilogSource
+      base: axil_ram
+      include: [axil_ram_tb.sv]
+
+  - name: axil-ram-img
+    uses: hdlsim.SimImage
+    needs: [axil-ram-rtl, axil-ram-tb, flags-img]
+    with:
+      sim: "${{ sim }}"
+      top: [axil_ram_tb]
+
+  - name: axil-ram-run
+    uses: hdlsim.SimRun
+    needs: [axil-ram-img, "flags-run-${{ build }}"]
+    with:
+      sim: "${{ sim }}"
+
+  - name: axil-ram
+    needs: [axil-ram-run]
+
   # ---- pin-map presets: each naming style on both roles, for P_DEF and
   # P_WIDE, emitted against stub modules and linted (presets/presets.py).
   - name: presets-pkg

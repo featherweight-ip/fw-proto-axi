@@ -4,6 +4,12 @@
 // at once), a reference memory, and axi4l_checker (COUNT_ONLY) on the pins.
 // Two RAMs: PIPELINE_OUTPUT 0 and 1.
 //
+// Known deviation: axil_ram raises BVALID in the cycle it accepts AW and W,
+// and (PIPELINE_OUTPUT 0) RVALID in the cycle it accepts AR, so the response
+// is up before the handshake it answers has completed (A3.3.1). The checker
+// counts one sub-side failure in each such cycle; the bench counts those
+// cycles itself (n_early) and requires the two counts to be equal.
+//
 // Teeth: +plant flips one bit of the reference (the bench must fail);
 // +plant_chk hides RVALID from the checker (it must count failures).
 module axil_ram_h #(parameter int PIPE = 0, parameter int unsigned N = 400) (
@@ -39,6 +45,11 @@ module axil_ram_h #(parameter int PIPE = 0, parameter int unsigned N = 400) (
         .bvalid(bvalid), .bready(bready), .bresp(bresp),
         .arvalid(arvalid), .arready(arready), .araddr(araddr), .arprot(arprot),
         .rvalid(rvalid && !plant_chk), .rready(rready), .rdata(rdata), .rresp(rresp));
+
+    // Cycles where axil_ram raises the response with the request handshake.
+    int unsigned n_early = 0;
+    always @(posedge clock)
+        if (!reset && ((awvalid && awready) || (PIPE == 0 && arvalid && arready))) n_early++;
 
     // The reference: 64 words, so writes and reads hit the same words.
     logic [DW-1:0] ref_mem[64];
@@ -131,10 +142,10 @@ module axil_ram_tb;
         repeat (4) @(posedge clock);
         reset = 1'b0;
         while (!h0.done || !h1.done) @(posedge clock);
-        $display("[axil_ram] pin checker failures (mgr/sub): PIPELINE_OUTPUT=0 %0d/%0d, 1 %0d/%0d",
-                 h0.u_chk.n_err_m, h0.u_chk.n_err_s, h1.u_chk.n_err_m, h1.u_chk.n_err_s);
-        errors = h0.n_errors + h1.n_errors
-               + h0.u_chk.n_err_m + h0.u_chk.n_err_s + h1.u_chk.n_err_m + h1.u_chk.n_err_s;
+        $display("[axil_ram] pin checker failures (mgr/sub, early-response cycles): PIPELINE_OUTPUT=0 %0d/%0d, %0d; 1 %0d/%0d, %0d",
+                 h0.u_chk.n_err_m, h0.u_chk.n_err_s, h0.n_early, h1.u_chk.n_err_m, h1.u_chk.n_err_s, h1.n_early);
+        errors = h0.n_errors + h1.n_errors + h0.u_chk.n_err_m + h1.u_chk.n_err_m
+               + (h0.u_chk.n_err_s != h0.n_early) + (h1.u_chk.n_err_s != h1.n_early);
         $display("[axil_ram] checks=%0d errors=%0d", h0.n_checks + h1.n_checks, errors);
         if (errors == 0) $display("[axil_ram] PASS");
         else             $fatal(1, "[axil_ram] FAIL (%0d errors)", errors);

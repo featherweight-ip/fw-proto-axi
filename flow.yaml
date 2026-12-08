@@ -89,7 +89,7 @@ package:
   # Reference IPs behind the class API (tests/ip/flow.yaml).
   - root: ip
     desc: Wrapped reference IPs driven through inserted abstractors; netlist compare; Yosys synth
-    needs: [ip.axi-ram, ip.demofull, ip.axi-crossbar, ip.axi-register, ip.presets]
+    needs: [ip.axi-ram, ip.demofull, ip.axi-crossbar, ip.axi-register, ip.axil-ram, ip.presets]
 
   # Formal (tests/formal/flow.yaml).
   - root: fv
