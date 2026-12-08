@@ -5,6 +5,7 @@
 // ID. (Which of two writes of one ID a B answers shows only through this
 // ordering.) Binds the subordinate.
 /* verilator lint_off UNUSEDSIGNAL */  // a rule reads only the fields it needs
+(* fw_facts = "b_after_write,b_match" *)
 class axi4_rule_b_order #(axi4_param_t P = AXI4_PARAM_DEFAULT) extends axi4_rule #(P);
     fw_any #(id_t)         k;
     fw_any #(int unsigned) j;

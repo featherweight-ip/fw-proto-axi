@@ -1,5 +1,5 @@
 // Passive AXI4 interface checker, pins only. IHI0022H A3.1.2, A3.2.1,
-// A3.3.1, A3.4.1, A3.4.4, A5, A7.2. Synthesizable immediate assertions on
+// A3.3.1, A3.4.1, A3.4.3, A5, A7.2. Synthesizable immediate assertions on
 // registered history, so the same file serves sim and formal (SymbiYosys,
 // through sv2v).
 //
@@ -397,34 +397,48 @@ module axi4_checker
             if (past_bvalid  && !past_bready)  `AXI4_CHK_S(bvalid  && b_pl  == past_b_pl)
             if (past_rvalid  && !past_rready)  `AXI4_CHK_S(rvalid  && r_pl  == past_r_pl)
 
-            // A3.4.1 burst rules; A7.2.4 exclusive-access rules.
+            // A3.4.1: a burst has a legal type, size and length, WRAP is aligned, and
+            // no burst crosses 4KB. (A7.2.4 exclusive-access rules below.)
+            (* fw_fact = "burst_legal", fw_channels = "aw,ar", fw_spec = "A3.4.1" *)
             if (awvalid) begin
                 `AXI4_CHK_M(axi4_burst_legal(axi4_addr64_t'(awaddr), axi4_size_e'(awsize),
                     awlen, axi4_burst_e'(awburst), BUS_BYTES))
+                // A7.2.4: an exclusive access is at most 16 beats and 128 bytes, a power of two, aligned.
+                (* fw_fact = "excl_legal", fw_channels = "aw,ar", fw_spec = "A7.2.4" *)
                 if (awlock)
                     `AXI4_CHK_M(axi4_excl_legal(axi4_addr64_t'(awaddr), axi4_size_e'(awsize), awlen))
             end
+            (* fw_fact = "burst_legal" *)
             if (arvalid) begin
                 `AXI4_CHK_M(axi4_burst_legal(axi4_addr64_t'(araddr), axi4_size_e'(arsize),
                     arlen, axi4_burst_e'(arburst), BUS_BYTES))
+                (* fw_fact = "excl_legal" *)
                 if (arlock)
                     `AXI4_CHK_M(axi4_excl_legal(axi4_addr64_t'(araddr), axi4_size_e'(arsize), arlen))
             end
 
             // A3.4.1 / A2.3: WLAST on, and only on, beat AWLEN+1 of each
             // write-data burst, in AW order.
+            (* fw_fact = "w_burst_len", fw_channels = "aw,w", fw_spec = "A3.4.1" *)
             if (w_hs && w_to_tgt) `AXI4_CHK_M(wlast == (wcur == wq_len[w_tgt]))
+            (* fw_fact = "w_burst_len" *)
             if (w_hs && w_to_new) `AXI4_CHK_M(wlast == (wcur == awlen))
+            (* fw_fact = "w_burst_len" *)
             if (w_hs && w_ahead && wcur == 8'd255) `AXI4_CHK_M(wlast)
+            // A3.3.1: write data may come before its AW, and must then fit that AW's length.
+            (* fw_fact = "w_may_lead_aw", fw_channels = "aw,w", fw_spec = "A3.3.1", fw_fact_kind = "permission" *)
             if (aw_paired) `AXI4_CHK_M(awlen == we_len[0])
             // Data that ran ahead of this AW must fit it (with or without a
             // W beat this cycle).
+            (* fw_fact = "w_may_lead_aw" *)
             if (aw_hs && !w_tgt_ok && we_n == '0) `AXI4_CHK_M(wcur <= awlen)
 
-            // A3.4.4: WSTRB HIGH only on the byte lanes of the beat. Checked
+            // A3.4.3: WSTRB HIGH only on the byte lanes of the beat. Checked
             // where the beat's AW is known (not for data ahead of its AW).
+            (* fw_fact = "w_lanes", fw_channels = "aw,w", fw_spec = "A3.4.3" *)
             if (w_hs && w_to_tgt) `AXI4_CHK_M((wstrb & ~lanes(wq_addr[w_tgt],
                 wq_size[w_tgt], wq_len[w_tgt], wq_burst[w_tgt], wcur)) == '0)
+            (* fw_fact = "w_lanes" *)
             if (w_hs && w_to_new) `AXI4_CHK_M((wstrb & ~lanes(awaddr[LW-1:0],
                 awsize, awlen, awburst, wcur)) == '0)
 
@@ -435,14 +449,20 @@ module axi4_checker
 
             // A3.3.1, A5: B only for a write whose AW and last W beat have
             // both been accepted, with that write's ID.
+            (* fw_fact = "b_after_write", fw_channels = "aw,w,b", fw_spec = "A3.3.1" *)
+            (* fw_fact = "b_match", fw_channels = "aw,b", fw_spec = "A5" *)
             if (bvalid) `AXI4_CHK_S(b_ok)
             // A7.2: EXOKAY only for an exclusive access.
+            (* fw_fact = "exokay_excl", fw_channels = "aw,b,ar,r", fw_spec = "A7.2" *)
             if (bvalid && b_ok && bresp == AXI4_RESP_EXOKAY) `AXI4_CHK_S(wq_lock[b_idx])
 
-            // A5: R only for an outstanding read with that ID; A3.4.1:
-            // RLAST on, and only on, beat ARLEN+1.
+            // A5.3: R only for an outstanding read with that ID, same-ID reads in AR order.
+            (* fw_fact = "r_match", fw_channels = "ar,r", fw_spec = "A5.3" *)
             if (rvalid) `AXI4_CHK_S(r_ok)
+            // A3.4.1: RLAST on, and only on, beat ARLEN+1 of a read burst.
+            (* fw_fact = "r_burst_len", fw_channels = "ar,r", fw_spec = "A3.4.1" *)
             if (rvalid && r_ok) `AXI4_CHK_S(rlast == (rq_cnt[r_idx] == rq_len[r_idx]))
+            (* fw_fact = "exokay_excl" *)
             if (rvalid && r_ok && rresp == AXI4_RESP_EXOKAY) `AXI4_CHK_S(rq_lock[r_idx])
         end
 `ifndef FORMAL

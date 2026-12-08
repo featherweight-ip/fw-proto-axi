@@ -3,6 +3,7 @@
 // AW is known (not for beats that ran ahead of it). For every write-data burst j.
 // Binds the manager.
 /* verilator lint_off UNUSEDSIGNAL */  // a rule reads only the fields it needs
+(* fw_facts = "w_lanes" *)
 class axi4_rule_w_lanes #(axi4_param_t P = AXI4_PARAM_DEFAULT) extends axi4_rule #(P);
     fw_any #(int unsigned) j;
     fw_count               n_aw, n_wb, beats;

@@ -4,6 +4,7 @@
 // order show here only if their lengths differ; with equal lengths only the data
 // tells, which is the data-integrity rule's job.) Binds the subordinate.
 /* verilator lint_off UNUSEDSIGNAL */  // a rule reads only the fields it needs
+(* fw_facts = "r_match,r_burst_len" *)
 class axi4_rule_r_burst #(axi4_param_t P = AXI4_PARAM_DEFAULT) extends axi4_rule #(P);
     fw_any #(id_t)         k;
     fw_any #(int unsigned) j;

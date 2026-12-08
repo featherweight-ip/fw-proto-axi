@@ -3,6 +3,7 @@
 // crossing) and, for an exclusive access, A7.2.4 (at most 16 beats, 1 to 128
 // bytes in all, a power of two, the address aligned to it). Binds the manager.
 /* verilator lint_off UNUSEDSIGNAL */  // a rule reads only the fields it needs
+(* fw_facts = "burst_legal,excl_legal" *)
 class axi4_rule_burst_legal #(axi4_param_t P = AXI4_PARAM_DEFAULT) extends axi4_rule #(P);
     function new();
         super.new("burst_legal");

@@ -5,6 +5,7 @@
 // unmatched response is resp_match's to report. The legality of the exclusive
 // access itself is burst_legal's. Binds the subordinate.
 /* verilator lint_off UNUSEDSIGNAL */  // a rule reads only the fields it needs
+(* fw_facts = "exokay_excl" *)
 class axi4_rule_exclusive #(axi4_param_t P = AXI4_PARAM_DEFAULT) extends axi4_rule #(P);
     id_t m_wid[$], m_rid[$];
     bit  m_wlk[$], m_rlk[$];
