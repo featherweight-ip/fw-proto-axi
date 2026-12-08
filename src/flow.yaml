@@ -11,6 +11,33 @@ fragment:
       base: checker
       include: [axi4_checker.sv]
 
+  # AXI4-Lite (axi-plan K5): a core for analysis use, not woven yet. Its
+  # synthesizable package, its classes (payload structs, port bundle) and its
+  # passive checker, as for AXI4.
+  - export: axi4l-defs
+    uses: std.FileSet
+    with:
+      type: systemVerilogSource
+      base: core
+      include: [fw_proto_axi4l_defs_pkg.sv]
+
+  - export: axi4l-core
+    uses: std.FileSet
+    needs: [fw-proto-sv, axi4l-defs]
+    with:
+      type: systemVerilogSource
+      base: core
+      include: [fw_proto_axi4l_core_pkg.sv]
+      incdirs: [.]
+
+  - export: axi4l-checker
+    uses: std.FileSet
+    needs: [axi4l-defs]
+    with:
+      type: systemVerilogSource
+      base: checker
+      include: [axi4l_checker.sv]
+
   # One-channel register slice (2-entry skid buffer). Synthesizable, no packages.
   # The RTL in the middle of the L1 link's xtor view (one per channel each way).
   - export: slice
@@ -20,10 +47,10 @@ fragment:
       base: cores
       include: [axi4_slice.sv]
 
-  # The AXI4 kit descriptor (axi4.kit.json, kit.schema.json in fw-hdl): the
+  # The kit descriptors (<kit>.kit.json, kit.schema.json in fw-hdl): the
   # channels and the spec facts named by the fw_fact/fw_facts annotations on the
   # core, the checker and the rules, read by fw_proto/python/fw_proto_kit.
-  # `dfm run kit`; the descriptor is in its rundir.
+  # `dfm run kit`; axi4.kit.json and axi4l.kit.json are in its rundir.
   - export: kit
     shell: pytask
     passthrough: none
@@ -33,12 +60,17 @@ fragment:
       env = dict(os.environ)
       env["PYTHONPATH"] = os.pathsep.join(
           [os.path.join(root, "fw_proto", "python")] + [p for p in [env.get("PYTHONPATH")] if p])
-      out = os.path.join(input.rundir, "axi4.kit.json")
-      subprocess.run([sys.executable, "-m", "fw_proto_kit", "--root", root, "--package", "fw-proto-axi",
-                      "-I", "fw_proto/src", "-I", "src/core", "-I", "src/rules", "-o", out,
-                      "src/core/fw_proto_axi4_defs_pkg.sv", "src/core/fw_proto_axi4_core_pkg.sv",
-                      "src/checker/axi4_checker.sv", "src/rules/fw_proto_axi4_rules_pkg.sv"],
-                     cwd=root, env=env, check=True)
+      kits = {
+          "axi4": ["src/core/fw_proto_axi4_defs_pkg.sv", "src/core/fw_proto_axi4_core_pkg.sv",
+                   "src/checker/axi4_checker.sv", "src/rules/fw_proto_axi4_rules_pkg.sv"],
+          "axi4l": ["src/core/fw_proto_axi4l_defs_pkg.sv", "src/core/fw_proto_axi4l_core_pkg.sv",
+                    "src/checker/axi4l_checker.sv"],
+      }
+      for name, files in kits.items():
+          out = os.path.join(input.rundir, name + ".kit.json")
+          subprocess.run([sys.executable, "-m", "fw_proto_kit", "--root", root, "--package", "fw-proto-axi",
+                          "-I", "fw_proto/src", "-I", "src/core", "-I", "src/rules", "-o", out] + files,
+                         cwd=root, env=env, check=True)
 
   # ---- New style (docs/design-new-style.md, docs/plan-new-style.md) ----
 
