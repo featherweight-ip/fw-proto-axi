@@ -103,4 +103,7 @@ package:
     needs: [formal.checker-cover, formal.cover-b2b]
   - root: fv-teeth
     desc: Planted bugs in the slice, the checker and the generated cores must each fail formal
-    needs: [formal.teeth, formal.teeth-gen]
+    needs: [formal.teeth, formal.teeth-gen, formal.reg-teeth]
+  - root: fv-reg
+    desc: verilog-axi's axi_register and axil_register against the pin checkers (BMC, proof, cover)
+    needs: [formal.reg-bmc, formal.reg-prove]

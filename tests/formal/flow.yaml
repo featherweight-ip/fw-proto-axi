@@ -79,3 +79,36 @@ fragment:
     run: |
       set -e
       "${{ rootdir }}/tests/formal/fv_b2b.sh" teeth 10 "$TASK_RUNDIR"
+
+  # verilog-axi's register slices against the pin checkers (fv_reg.sh):
+  # axi_register (AXI4) and axil_register (AXI4-Lite), every channel at
+  # register type 0 (bypass), 1 (simple buffer), 2 (skid buffer). A free
+  # manager and subordinate on the two ports, one reset at the start.
+  - name: reg-bmc
+    uptodate: false
+    shell: bash
+    run: |
+      set -e
+      for ip in axi axil; do for t in 0 1 2; do
+        FV_REGTYPE=$t "${{ rootdir }}/tests/formal/fv_reg.sh" $ip bmc 12 "$TASK_RUNDIR"
+      done; done
+
+  # Unbounded where abc pdr finishes: axil_register at all three types,
+  # axi_register in bypass (types 1 and 2 did not finish in 400 s; reg-bmc
+  # covers them to depth 12). Covers show the runs are not vacuous.
+  - name: reg-prove
+    uptodate: false
+    shell: bash
+    run: |
+      set -e
+      F="${{ rootdir }}/tests/formal/fv_reg.sh"
+      for t in 0 1 2; do FV_REGTYPE=$t FV_ENGINE="abc pdr" $F axil prove 8 "$TASK_RUNDIR"; done
+      FV_REGTYPE=0 FV_ENGINE="abc pdr" $F axi prove 8 "$TASK_RUNDIR"
+      for ip in axi axil; do FV_REGTYPE=2 $F $ip cover 12 "$TASK_RUNDIR"; done
+
+  - name: reg-teeth
+    uptodate: false
+    shell: bash
+    run: |
+      set -e
+      "${{ rootdir }}/tests/formal/fv_reg.sh" teeth "$TASK_RUNDIR"
