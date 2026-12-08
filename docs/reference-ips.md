@@ -122,3 +122,7 @@ All of them share the test bench in `tests/ip/common`:
    `-img`, `-run`, `-netlist`, `-synth`, and the `<ip>` task that needs them. Then add
    `ip.<ip>` to the `ip` root in `flow.yaml`.
 5. Write `<ip>_sys_ref.sv` by hand. Run with `+plant` once and check that it fails.
+6. In `<ip>_tb.sv`, put the kit's pin checker on each DUT port with `IP_AXI_PIN_CHK`
+   (`tests/ip/common/ip_axi_pin_chk.svh`; the `-tb` FileSet needs `fw.proto.axi.checker`),
+   add its `n_err_m + n_err_s` to the errors, and run the image once with `+plant_chk`
+   (RLAST hidden from the checker): it must fail.

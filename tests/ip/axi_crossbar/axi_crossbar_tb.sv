@@ -1,5 +1,6 @@
 // Pass 2: runs the emitted xbar_top_sim (axi_crossbar, four transactors, the
 // run-time class tree) and checks it.
+`include "ip_axi_pin_chk.svh"
 module axi_crossbar_tb;
     import fw_proto_pkg::*;
     import axi_crossbar_ip_pkg::*;
@@ -11,6 +12,16 @@ module axi_crossbar_tb;
     always #5ns clock = ~clock;
 
     xbar_top_sim u_sim (.clock(clock), .reset(reset));
+
+    // The kit's pin checker on each of axi_crossbar's four ports (K7).
+    bit plant_chk = 1'b0;
+    initial plant_chk = $test$plusargs("plant_chk");
+    `IP_AXI_PIN_CHK(u_chk_s0, PS, u_sim.dut_core_s0_, u_sim.dut_core_s0_awqos, u_sim.dut_core_s0_arqos, 4'd0, 4'd0);
+    `IP_AXI_PIN_CHK(u_chk_s1, PS, u_sim.dut_core_s1_, u_sim.dut_core_s1_awqos, u_sim.dut_core_s1_arqos, 4'd0, 4'd0);
+    `IP_AXI_PIN_CHK(u_chk_m0, PM, u_sim.dut_core_m0_, u_sim.dut_core_m0_awqos, u_sim.dut_core_m0_arqos,
+                    u_sim.dut_core_m0_awregion, u_sim.dut_core_m0_arregion);
+    `IP_AXI_PIN_CHK(u_chk_m1, PM, u_sim.dut_core_m1_, u_sim.dut_core_m1_awqos, u_sim.dut_core_m1_arqos,
+                    u_sim.dut_core_m1_awregion, u_sim.dut_core_m1_arregion);
 
     // Out of order on slave port 0's pins: a read's last beat whose ID is not
     // the oldest outstanding read's.
@@ -64,6 +75,11 @@ module axi_crossbar_tb;
         while (!u_sim.u_root.root.tb0.done || !u_sim.u_root.root.tb1.done) @(posedge clock);
         errors += u_sim.u_root.root.tb0.n_errors + u_sim.u_root.root.tb1.n_errors;
         errors += u_sim.u_root.root.mem0.sub.n_errors + u_sim.u_root.root.mem1.sub.n_errors;
+        $display("[axi_crossbar] pin checkers (mgr/sub failures): s0 %0d/%0d s1 %0d/%0d m0 %0d/%0d m1 %0d/%0d",
+                 u_chk_s0.n_err_m, u_chk_s0.n_err_s, u_chk_s1.n_err_m, u_chk_s1.n_err_s,
+                 u_chk_m0.n_err_m, u_chk_m0.n_err_s, u_chk_m1.n_err_m, u_chk_m1.n_err_s);
+        errors += u_chk_s0.n_err_m + u_chk_s0.n_err_s + u_chk_s1.n_err_m + u_chk_s1.n_err_s
+                + u_chk_m0.n_err_m + u_chk_m0.n_err_s + u_chk_m1.n_err_m + u_chk_m1.n_err_s;
         errors += rules_s.check("axi_crossbar") + rules_m.check("axi_crossbar");
         // ID widening: each memory saw bursts from both slave ports.
         foreach (u_sim.u_root.root.mem0.mem.n_by_top[t])
