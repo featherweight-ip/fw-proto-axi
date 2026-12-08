@@ -100,4 +100,5 @@ on an `axi4_sub_socket`.
 | `axi_ram` | one extern, one prefix line; stalls set by path reach the pins |
 | `demofull` | upper-case pins, active-low reset, a tied/open non-AXI port |
 | `axi_crossbar` | slots of packed pins, ID widening, both abstractor roles, responses out of order across IDs |
+| `axi_register` | three instances of one extern with different parameters (REG_TYPE 0, 1, 2 on every channel) in one image; sub and mgr port each |
 

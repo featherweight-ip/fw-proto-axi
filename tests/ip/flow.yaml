@@ -313,6 +313,91 @@ fragment:
   - name: axi-crossbar
     needs: [axi-crossbar-run, axi-crossbar-netlist, axi-crossbar-synth]
 
+  # ---- axi_register (verilog-axi): REG_TYPE 0, 1 and 2 side by side
+  - name: axi-register-rtl
+    uses: std.FileSet
+    with:
+      type: verilogSource
+      base: ../../packages/verilog-axi/rtl
+      include: [axi_register.v, axi_register_wr.v, axi_register_rd.v]
+
+  - name: axi-register-pkg
+    uses: std.FileSet
+    needs: [tb-common]
+    with:
+      type: systemVerilogSource
+      base: axi_register
+      include: [axi_register_ip_pkg.sv]
+      incdirs: [.]
+
+  - name: axi-register-gen-top
+    uses: std.FileSet
+    with:
+      type: systemVerilogSource
+      base: axi_register
+      include: [axi_register_gen.sv]
+
+  # The generate pass is a tool step, not a test: always Verilator, whose
+  # SimRun hands its run directory on even when up to date.
+  - name: axi-register-gen-img
+    uses: hdlsim.vlt.SimImage
+    needs: [axi-register-pkg, axi-register-gen-top]
+    with:
+      top: [axi_register_gen]
+      args: [--timing]
+
+  - name: axi-register-gen
+    uses: hdlsim.vlt.SimRun
+    needs: [axi-register-gen-img]
+
+  - name: axi-register-emitted
+    uses: emitted
+    needs: [axi-register-gen]
+
+  - name: axi-register-tb
+    uses: std.FileSet
+    needs: [fw.proto.axi.checker]
+    with:
+      type: systemVerilogSource
+      base: axi_register
+      include: [axi_register_tb.sv]
+
+  - name: axi-register-img
+    uses: hdlsim.SimImage
+    needs: [axi-register-rtl, axi-register-pkg, axi-register-emitted, axi-register-tb, flags-img]
+    with:
+      sim: "${{ sim }}"
+      top: [axi_register_tb]
+
+  - name: axi-register-run
+    uses: hdlsim.SimRun
+    needs: [axi-register-img, "flags-run-${{ build }}"]
+    with:
+      sim: "${{ sim }}"
+
+  - name: axi-register-netlist
+    shell: pytask
+    needs: [axi-register-emitted]
+    consumes: all
+    passthrough: none
+    run: |
+      import sys; sys.path.insert(0, input.srcdir)
+      import ip_checks
+      return ip_checks.netlist(input, "reg_sys", "axi_register/reg_sys_ref.sv")
+
+  - name: axi-register-synth
+    shell: pytask
+    needs: [axi-register-emitted, axi-register-rtl]
+    consumes: all
+    passthrough: none
+    run: |
+      import sys; sys.path.insert(0, input.srcdir)
+      import ip_checks
+      return ip_checks.synth(input, "reg_sys")
+
+  - name: axi-register
+    needs: [axi-register-run, axi-register-netlist, axi-register-synth]
+
   # ---- pin-map presets: each naming style on both roles, for P_DEF and
   # P_WIDE, emitted against stub modules and linted (presets/presets.py).
   - name: presets-pkg
