@@ -15,6 +15,8 @@ KITS = {
              "src/checker/axi4_checker.sv", "src/rules/fw_proto_axi4_rules_pkg.sv"],
     "axi4l": ["src/core/fw_proto_axi4l_defs_pkg.sv", "src/core/fw_proto_axi4l_core_pkg.sv",
               "src/checker/axi4l_checker.sv"],
+    "axi4s": ["src/core/fw_proto_axi4s_defs_pkg.sv", "src/core/fw_proto_axi4s_core_pkg.sv",
+              "src/checker/axi4s_checker.sv"],
 }
 
 

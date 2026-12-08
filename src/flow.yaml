@@ -38,6 +38,31 @@ fragment:
       base: checker
       include: [axi4l_checker.sv]
 
+  # AXI4-Stream (axi-plan K5b): the same three filesets as AXI4-Lite.
+  - export: axi4s-defs
+    uses: std.FileSet
+    with:
+      type: systemVerilogSource
+      base: core
+      include: [fw_proto_axi4s_defs_pkg.sv]
+
+  - export: axi4s-core
+    uses: std.FileSet
+    needs: [fw-proto-sv, axi4s-defs]
+    with:
+      type: systemVerilogSource
+      base: core
+      include: [fw_proto_axi4s_core_pkg.sv]
+      incdirs: [.]
+
+  - export: axi4s-checker
+    uses: std.FileSet
+    needs: [axi4s-defs]
+    with:
+      type: systemVerilogSource
+      base: checker
+      include: [axi4s_checker.sv]
+
   # One-channel register slice (2-entry skid buffer). Synthesizable, no packages.
   # The RTL in the middle of the L1 link's xtor view (one per channel each way).
   - export: slice
@@ -50,7 +75,7 @@ fragment:
   # The kit descriptors (<kit>.kit.json, kit.schema.json in fw-hdl): the
   # channels and the spec facts named by the fw_fact/fw_facts annotations on the
   # core, the checker and the rules, read by fw_proto/python/fw_proto_kit.
-  # `dfm run kit`; axi4.kit.json and axi4l.kit.json are in its rundir.
+  # `dfm run kit`; axi4, axi4l and axi4s .kit.json are in its rundir.
   - export: kit
     shell: pytask
     passthrough: none
@@ -65,6 +90,8 @@ fragment:
                    "src/checker/axi4_checker.sv", "src/rules/fw_proto_axi4_rules_pkg.sv"],
           "axi4l": ["src/core/fw_proto_axi4l_defs_pkg.sv", "src/core/fw_proto_axi4l_core_pkg.sv",
                     "src/checker/axi4l_checker.sv"],
+          "axi4s": ["src/core/fw_proto_axi4s_defs_pkg.sv", "src/core/fw_proto_axi4s_core_pkg.sv",
+                    "src/checker/axi4s_checker.sv"],
       }
       for name, files in kits.items():
           out = os.path.join(input.rundir, name + ".kit.json")
